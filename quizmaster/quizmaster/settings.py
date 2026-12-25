@@ -160,13 +160,27 @@ SIMPLE_JWT = {
 # CORS settings - configure allowed origins for production
 CORS_ALLOW_ALL_ORIGINS = os.getenv("CORS_ALLOW_ALL_ORIGINS", "False").lower() == "true"
 CORS_ALLOWED_ORIGINS = [
-    origin.strip()
+    origin.strip().rstrip("/")
     for origin in os.getenv("CORS_ALLOWED_ORIGINS", "").split(",")
     if origin.strip()
 ]
 
 # Allow cookies/credentials
 CORS_ALLOW_CREDENTIALS = True
+
+# CSRF trusted origins (must include scheme, no trailing slash)
+CSRF_TRUSTED_ORIGINS = [
+    origin.strip().rstrip("/")
+    for origin in os.getenv(
+        "CSRF_TRUSTED_ORIGINS",
+        "https://www.quizzmaster.in,https://quizzmaster.in",
+    ).split(",")
+    if origin.strip()
+]
+
+# Cookie security settings (used for session, CSRF, and JWT auth cookies)
+COOKIE_SECURE = os.getenv("COOKIE_SECURE", "False" if DEBUG else "True").lower() == "true"
+COOKIE_SAMESITE = os.getenv("SAME_SITE", "Lax" if DEBUG else "None").strip()
 
 # Channel layers - use Redis in production for multi-instance support
 REDIS_URL = os.getenv("REDIS_URL")
@@ -192,9 +206,12 @@ if not DEBUG:
     SECURE_HSTS_SECONDS = 31536000  # 1 year
     SECURE_HSTS_INCLUDE_SUBDOMAINS = True
     SECURE_HSTS_PRELOAD = True
-    SECURE_SSL_REDIRECT = os.getenv("SECURE_SSL_REDIRECT", "True").lower() == "true"
-    SESSION_COOKIE_SECURE = True
-    CSRF_COOKIE_SECURE = True
+    # Render terminates TLS at the proxy; redirecting inside Django breaks CORS preflight OPTIONS.
+    SECURE_SSL_REDIRECT = os.getenv("SECURE_SSL_REDIRECT", "False").lower() == "true"
+    SESSION_COOKIE_SECURE = COOKIE_SECURE
+    CSRF_COOKIE_SECURE = COOKIE_SECURE
+    SESSION_COOKIE_SAMESITE = COOKIE_SAMESITE
+    CSRF_COOKIE_SAMESITE = COOKIE_SAMESITE
     SECURE_BROWSER_XSS_FILTER = True
     SECURE_CONTENT_TYPE_NOSNIFF = True
     X_FRAME_OPTIONS = "DENY"

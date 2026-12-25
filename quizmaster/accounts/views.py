@@ -1,5 +1,4 @@
 import logging
-import os
 
 from rest_framework.decorators import api_view, permission_classes, authentication_classes
 from rest_framework.permissions import IsAuthenticated
@@ -11,15 +10,10 @@ from .util import hash_password, verify_password
 from bson import ObjectId
 from .serializers import SignupSerializer, LoginSerializer
 from quizmaster.mongo_client import users_collection
-from dotenv import load_dotenv
-from quizmaster.settings import SIMPLE_JWT
-load_dotenv()
+from quizmaster.settings import SIMPLE_JWT, COOKIE_SECURE, COOKIE_SAMESITE as SAME_SITE
 
 logger = logging.getLogger(__name__)
- 
- 
-COOKIE_SECURE = os.getenv("COOKIE_SECURE", "False").lower() == "true"
-SAME_SITE = os.getenv("SAME_SITE", "Lax")   
+
 ACCESS_MAX_AGE = SIMPLE_JWT['ACCESS_TOKEN_LIFETIME'].total_seconds()
 REFRESH_MAX_AGE = SIMPLE_JWT['REFRESH_TOKEN_LIFETIME'].total_seconds()
 
