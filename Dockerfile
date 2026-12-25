@@ -22,6 +22,7 @@ COPY quizmaster/ .
 # 7. Expose the Django Port
 EXPOSE 8000
 
-# 8. Run the Application
+# 8. Run migrations and start the Application
 # Using Daphne (ASGI server) for Django Channels WebSocket support
-CMD ["daphne", "-b", "0.0.0.0", "-p", "8000", "quizmaster.asgi:application"]
+# Uses Render's injected $PORT (falls back to 8000 locally)
+CMD ["sh", "-c", "python manage.py migrate --noinput && daphne -b 0.0.0.0 -p ${PORT:-8000} quizmaster.asgi:application"]

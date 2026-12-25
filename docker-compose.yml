@@ -3,13 +3,14 @@ version: '3.8'
 services:
   # Your Django App
   web:
-    # 👇 ADDED THIS LINE: Tells Docker to build from your local folder
+    #  ADDED THIS LINE: Tells Docker to build from your local folder
     build: .
     
     # Tags the built image so you can push it later
     image: girdharkumawt/quizmaster-backend:latest
     
-    command: daphne -b 0.0.0.0 -p 8000 quizmaster.asgi:application
+  # Update this line to run migrations first
+    command: sh -c "python manage.py migrate && daphne -b 0.0.0.0 -p 8000 quizmaster.asgi:application"
     ports:
       - "8000:8000"
     environment:
