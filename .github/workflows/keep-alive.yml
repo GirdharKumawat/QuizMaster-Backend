@@ -1,0 +1,28 @@
+name: Keep Render Alive
+
+on:
+  schedule:
+    # Runs every 10 minutes (Render free tier sleeps after 15 min of inactivity;
+    # 10 min gives buffer for GitHub Actions schedule jitter).
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: keep-render-alive
+  cancel-in-progress: false
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Ping Render service
+        run: |
+          status=$(curl --silent --show-error --location \
+            --max-time 60 --retry 2 --retry-delay 5 \
+            --output /dev/null --write-out "%{http_code}" \
+            "https://quizmaster-backend-tttw.onrender.com/")
+          echo "Response status: HTTP $status"
+          test "$status" -ge 200 -a "$status" -lt 400
