@@ -10,6 +10,20 @@ from channels.layers import get_channel_layer
 from asgiref.sync import async_to_sync
 from datetime import datetime
 import json
+import logging
+
+logger = logging.getLogger(__name__)
+
+
+def _broadcast_session_event(session_id, event):
+    try:
+        channel_layer = get_channel_layer()
+        if channel_layer is None:
+            logger.warning("Channel layer is None; skipped event %s for session %s", event.get("type"), session_id)
+            return
+        async_to_sync(channel_layer.group_send)(f"quiz_{session_id}", event)
+    except Exception:
+        logger.exception("Failed to broadcast WS event %s for session %s", event.get("type"), session_id)
 
 # Quiz Views 
 class QuizView(APIView):
@@ -98,23 +112,16 @@ class HostActionsView(APIView):
     
     def post(self, request, session_id, action):
         host_id = request.user.get("_id")
-        channel_layer = get_channel_layer()
         
         try:
             if action == "start":
                 result = QuizService.start_quiz(session_id, host_id)
-                async_to_sync(channel_layer.group_send)(
-                    f'quiz_{session_id}',
-                    {'type': 'quiz_started'}
-                )
+                _broadcast_session_event(session_id, {'type': 'quiz_started'})
                 return Response(result, status=status.HTTP_200_OK)
             
             elif action == "end":
                 result = QuizService.end_quiz(session_id, host_id)
-                async_to_sync(channel_layer.group_send)(
-                    f'quiz_{session_id}',
-                    {'type': 'quiz_ended', 'session_id': session_id}
-                )
+                _broadcast_session_event(session_id, {'type': 'quiz_ended', 'session_id': session_id})
             
                 return Response(result, status=status.HTTP_200_OK)
             
@@ -140,7 +147,6 @@ class ParticipantActionsView(APIView):
     def post(self, request, action, session_id=None, join_code=None):
         user_id = request.user.get("_id")
         username = request.user.get("username")
-        channel_layer = get_channel_layer()
         
         try:
             if action == "join":
@@ -149,8 +155,8 @@ class ParticipantActionsView(APIView):
 
                 joined_session_data = QuizService.join_session(join_code, user_id, username)
                 resolved_session_id = joined_session_data.get("session_id")
-                async_to_sync(channel_layer.group_send)(
-                    f'quiz_{resolved_session_id}',
+                _broadcast_session_event(
+                    resolved_session_id,
                     {
                         'type': 'participant_joined',
                         'user_id': user_id,
@@ -165,22 +171,21 @@ class ParticipantActionsView(APIView):
             elif action == "start":
                 start_time = datetime.now()
                 result = QuizService.start_quiz_for_participant(session_id, user_id, start_time)
-                async_to_sync(channel_layer.group_send)(
-                    f'quiz_{session_id}',
+                _broadcast_session_event(
+                    session_id,
                     {
                         'type': 'update_participant_status',
                         'user_id': user_id,
                         'status': 'active',
                         'quiz_start_time': start_time.isoformat()
                     }
-                    
                 )
                 return Response(result, status=status.HTTP_200_OK)
             
             elif action == "mark_completed":
                 result = QuizService.mark_participant_completed(session_id, user_id)
-                async_to_sync(channel_layer.group_send)(
-                    f'quiz_{session_id}',
+                _broadcast_session_event(
+                    session_id,
                     {
                         'type': 'update_participant_status',
                         'user_id': user_id,
@@ -236,9 +241,8 @@ class QuestionPaperView(APIView):
             # SOCKET TRIGGER: Only if score changed
             if result['points'] > 0:
                 progress = QuizService.get_user_progress(session_id, user_id)
-                channel_layer = get_channel_layer()
-                async_to_sync(channel_layer.group_send)(
-                    f'quiz_{session_id}',
+                _broadcast_session_event(
+                    session_id,
                     {
                         'type': 'update_participant_score',
                         'user_id': user_id,

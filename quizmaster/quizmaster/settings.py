@@ -183,13 +183,22 @@ COOKIE_SECURE = os.getenv("COOKIE_SECURE", "False" if DEBUG else "True").lower()
 COOKIE_SAMESITE = os.getenv("SAME_SITE", "Lax" if DEBUG else "None").strip()
 
 # Channel layers - use Redis in production for multi-instance support
-REDIS_URL = os.getenv("REDIS_URL")
+# Explicitly set socket_timeout > channels_redis brpop_timeout (5s) to avoid
+# premature redis.exceptions.TimeoutError drops (e.g., with redis-py 8.x defaults).
+REDIS_URL = os.getenv("REDIS_URL", "").strip()
 if REDIS_URL:
     CHANNEL_LAYERS = {
         "default": {
             "BACKEND": "channels_redis.core.RedisChannelLayer",
             "CONFIG": {
-                "hosts": [REDIS_URL],
+                "hosts": [
+                    {
+                        "address": REDIS_URL,
+                        "socket_timeout": 30,
+                        "socket_connect_timeout": 5,
+                        "health_check_interval": 30,
+                    }
+                ],
             },
         },
     }
